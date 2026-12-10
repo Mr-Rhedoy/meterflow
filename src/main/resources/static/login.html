@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MeterFlow · Sign in</title>
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/auth.css">
+</head>
+<body class="auth">
+<div class="auth-wrap">
+  <div class="auth-side">
+    <div class="logo"><span>⚡</span> MeterFlow</div>
+    <h2>Usage-based billing you can trace to the last event.</h2>
+    <p>One sign-in for two kinds of user:</p>
+    <ul>
+      <li><b>Operators</b> run billing, design plans, manage customers, dunning and webhooks.</li>
+      <li><b>Customers</b> see their running bill, budget alerts, invoices and messages.</li>
+    </ul>
+  </div>
+  <div class="auth-main">
+    <h1>Sign in</h1>
+    <p class="sub">Use your MeterFlow account.</p>
+    <div id="msg"></div>
+    <form class="f" id="loginForm" method="POST" action="/login">
+      <label>Username<input name="username" id="username" autocomplete="username" required autofocus></label>
+      <label>Password<input name="password" id="password" type="password" autocomplete="current-password" required></label>
+      <input type="hidden" name="_csrf" id="csrf">
+      <button class="full">Sign in</button>
+    </form>
+    <div class="switch">New customer? <a href="/signup.html">Create an account</a></div>
+    <div id="demo"></div>
+  </div>
+</div>
+<script src="js/auth.js"></script>
+<script>
+const q = new URLSearchParams(location.search);
+if (q.has('error')) $('msg').innerHTML = '<div class="msg err">Wrong username or password, or the account is disabled.</div>';
+if (q.has('logout')) $('msg').innerHTML = '<div class="msg ok">You have been signed out.</div>';
+if (q.has('signedup')) $('msg').innerHTML = '<div class="msg ok">Account created. Please sign in.</div>';
+$('loginForm').addEventListener('submit', e => {
+  e.preventDefault();
+  submitLogin($('username').value, $('password').value);
+});
+getJson('/api/v1/auth/info').then(info => {
+  if (!info.demoAccounts.length) return;
+  $('demo').innerHTML = '<div class="demo"><b>Demo accounts</b>' + info.demoAccounts.map(a =>
+    `<button type="button" class="small secondary" data-u="${esc(a.username)}" data-p="${esc(a.password)}">${esc(a.username)} / ${esc(a.password)} <span class="muted">· ${esc(a.lands)}</span></button>`).join('') + '</div>';
+  document.querySelectorAll('[data-u]').forEach(b => b.onclick = () => submitLogin(b.dataset.u, b.dataset.p));
+}).catch(() => {
+  $('msg').innerHTML = '<div class="msg err">The server is starting up (free hosting sleeps when idle). Wait about a minute, then reload this page.</div>';
+});
+</script>
+</body>
+</html>

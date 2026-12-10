@@ -1,0 +1,4 @@
+target
+.git
+*.zip
+src/main/resources/static/_redirects

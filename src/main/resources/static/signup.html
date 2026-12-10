@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MeterFlow · Create account</title>
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/auth.css">
+</head>
+<body class="auth">
+<div class="auth-wrap">
+  <div class="auth-side">
+    <div class="logo"><span>⚡</span> MeterFlow</div>
+    <h2>Start metering in a minute.</h2>
+    <p>Creating an account sets up your customer record, subscribes you to the plan you pick (with its free trial, if it has one) and signs you in to your portal.</p>
+    <ul><li>Live running bill, refreshed every 30 s</li><li>Budget alerts at 50 %, 80 % and 100 %</li><li>Every invoice line traceable to its events</li></ul>
+  </div>
+  <div class="auth-main">
+    <h1>Create your account</h1>
+    <p class="sub">Customer sign-up. Operator accounts are created by an admin.</p>
+    <div id="msg"></div>
+    <form class="f" id="signupForm">
+      <label>Company or full name<input name="name" required></label>
+      <label>E-mail<input name="email" type="email" required></label>
+      <div class="row"><label>Username<input name="username" required pattern="[a-z0-9][a-z0-9_-]{2,31}" title="3-32 lower-case letters, digits, - or _"></label>
+        <label>Password<input name="password" type="password" minlength="6" required></label></div>
+      <label>Plan<select name="planCode" id="plan" required></select></label>
+      <button class="full">Create account</button>
+    </form>
+    <div class="switch">Already have an account? <a href="/login.html">Sign in</a></div>
+  </div>
+</div>
+<script src="js/auth.js"></script>
+<script>
+getJson('/api/v1/auth/plans').catch(() => { $('msg').innerHTML = '<div class="msg err">The server is starting up (free hosting sleeps when idle). Wait a minute and reload.</div>'; return []; }).then(ps => {
+  $('plan').innerHTML = ps.map(p => `<option value="${esc(p.code)}">${esc(p.name)} · ${esc(p.currency)}${p.trialDays ? ' · ' + p.trialDays + '-day free trial' : ''}</option>`).join('');
+});
+$('signupForm').onsubmit = async e => {
+  e.preventDefault();
+  const body = Object.fromEntries(new FormData(e.target));
+  await ensureCsrf();
+  const r = await fetch('/api/v1/auth/signup', { method: 'POST', credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': csrfToken() }, body: JSON.stringify(body) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) { $('msg').innerHTML = `<div class="msg err">${esc(d.message || d.detail || r.statusText)}</div>`; return; }
+  $('msg').innerHTML = '<div class="msg ok">Account created. Signing you in…</div>';
+  submitLogin(body.username, body.password);
+};
+</script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+meterflow:
+  clock:
+    adjustable: true      # the UI can move business time forward to demo trials, billing dates and dunning
+  billing:
+    cron: "0 * * * * *"   # check for due subscriptions every minute in the demo
+  dunning:
+    check-interval: 10000
+  trials:
+    check-interval: 10000

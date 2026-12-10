@@ -1,0 +1,47 @@
+spring:
+  datasource:
+    url: ${TEST_DB_URL:jdbc:postgresql://localhost:5432/meterflow_test}
+    username: ${DB_USER:postgres}
+    password: ${DB_PASSWORD:postgres}
+    hikari:
+      maximum-pool-size: 30
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: none
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  batch:
+    job:
+      enabled: false
+    jdbc:
+      initialize-schema: always
+  cache:
+    cache-names: live-spend
+    caffeine:
+      spec: maximumSize=100000,expireAfterWrite=30s
+  modulith:
+    events:
+      jdbc:
+        schema-initialization:
+          enabled: true
+  main:
+    banner-mode: off
+  jackson:
+    generator:
+      write-bigdecimal-as-plain: true
+
+meterflow:
+  security:
+    enabled: false      # most tests call the API without signing in; SecurityIT switches it on
+  scheduling:
+    enabled: false      # tests move the clock and trigger workers by hand
+  billing:
+    partitions: 4
+
+logging:
+  level:
+    root: WARN
+    com.meterflow: INFO

@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MeterFlow · Billing console</title>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div class="layout">
+  <aside>
+    <div class="logo"><span class="dot">⚡</span> MeterFlow</div>
+    <div class="group">Overview</div>
+    <a class="nav" href="#dashboard"><span class="ic">◧</span> Dashboard</a>
+    <a class="nav" href="#requirements"><span class="ic">✓</span> Requirements map</a>
+    <div class="group">Customers</div>
+    <a class="nav" href="#customers"><span class="ic">👤</span> Customers</a>
+    <a class="nav" href="#subscriptions"><span class="ic">↻</span> Subscriptions</a>
+    <a class="nav" href="#events"><span class="ic">⇢</span> Usage events</a>
+    <div class="group">Catalogue</div>
+    <a class="nav" href="#metrics"><span class="ic">Σ</span> Metrics</a>
+    <a class="nav" href="#plans"><span class="ic">▤</span> Plans &amp; pricing</a>
+    <a class="nav" href="#taxes"><span class="ic">%</span> Tax rules</a>
+    <a class="nav" href="#simulator"><span class="ic">≈</span> Plan simulator</a>
+    <div class="group">Billing</div>
+    <a class="nav" href="#billing"><span class="ic">▶</span> Billing runs</a>
+    <a class="nav" href="#invoices"><span class="ic">🧾</span> Invoices</a>
+    <a class="nav" href="#dunning"><span class="ic">!</span> Dunning</a>
+    <div class="group">Integrations</div>
+    <a class="nav" href="#webhooks"><span class="ic">⚓</span> Webhooks</a>
+    <a class="nav" href="#notifications"><span class="ic">✉</span> Notifications</a>
+    <div class="group">Administration</div>
+    <a class="nav" href="#users"><span class="ic">🔑</span> Users &amp; access</a>
+    <div class="group">Tools</div>
+    <a class="nav" href="/portal.html" target="_blank"><span class="ic">↗</span> Customer portal</a>
+    <a class="nav" href="/swagger-ui.html" target="_blank"><span class="ic">{}</span> API docs</a>
+    <div class="user-box" id="userBox"></div>
+  </aside>
+  <main>
+    <div class="topbar">
+      <h1 id="title">Dashboard</h1>
+      <div class="spacer"></div>
+      <div class="clock" id="clock"></div>
+    </div>
+    <div class="content" id="content"></div>
+  </main>
+</div>
+<div class="drawer-bg"></div>
+<div class="drawer">
+  <header><h3></h3><div class="actions"></div><div class="spacer" style="flex:1"></div><button class="secondary small" id="drawerClose">Close ✕</button></header>
+  <div class="body"></div>
+</div>
+<div class="toast-wrap"></div>
+<script src="js/core.js"></script>
+<script src="js/pages-catalogue.js"></script>
+<script src="js/pages-customers.js"></script>
+<script src="js/pages-billing.js"></script>
+<script src="js/pages-admin.js"></script>
+</body>
+</html>

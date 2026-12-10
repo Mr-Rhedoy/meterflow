@@ -1,0 +1,33 @@
+# Render Blueprint: one click creates the MeterFlow web service (built from the Dockerfile)
+# and a free PostgreSQL database, already connected. See README section "Deploy on Render".
+services:
+  - type: web
+    name: meterflow
+    runtime: docker
+    plan: free
+    region: singapore              # closest Render region to Bangladesh; must match the database
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /actuator/health
+    autoDeploy: true
+    envVars:
+      - key: DATABASE_URL          # converted to a JDBC URL by the app on start-up
+        fromDatabase:
+          name: meterflow-db
+          property: connectionString
+      - key: SPRING_PROFILES_ACTIVE
+        value: demo                # demo data, demo logins and time-travel buttons
+      - key: METERFLOW_INGESTION_TRANSPORT
+        value: database            # no Kafka on the free plan; the outbox queue table is used
+      - key: DB_POOL_SIZE
+        value: "8"
+      - key: ADMIN_PASSWORD
+        value: admin123            # password of the first 'admin' account (shown on the demo login page)
+      - key: JAVA_OPTS             # free plan = 512 MB RAM
+        value: "-XX:MaxRAMPercentage=70 -XX:+UseSerialGC -Xss512k -XX:ReservedCodeCacheSize=64m -XX:MaxMetaspaceSize=160m"
+
+databases:
+  - name: meterflow-db
+    plan: free                     # expires 30 days after creation (Render rule)
+    region: singapore
+    databaseName: meterflow
+    user: meterflow

@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MeterFlow · Customer portal</title>
+<link rel="stylesheet" href="css/app.css">
+<style>
+  .portal-top { background: var(--side); color: #fff; padding: 14px 28px; display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+  .portal-top .logo { font-weight: 700; font-size: 17px; display: flex; gap: 10px; align-items: center; }
+  .portal-top form { margin-left: auto; display: flex; gap: 8px; }
+  .portal-top .secondary { background: transparent; color: #fff; border-color: #475569; }
+  .portal-top select, .portal-top input { width: 220px; }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 22px 28px 60px; display: grid; gap: 16px; }
+  .bar { height: 12px; background: #e2e8f0; border-radius: 999px; overflow: hidden; position: relative; margin-top: 10px; }
+  .bar > div { height: 100%; transition: width .4s; }
+  .ticks { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-top: 4px; }
+  .pill { display: inline-block; margin: 6px 6px 0 0; padding: 2px 9px; border-radius: 999px; font-size: 12px; background: #f1f5f9; color: var(--muted); }
+  .pill.on { background: var(--warn-soft); color: var(--warn); font-weight: 600; }
+  .countdown { font-size: 12px; color: #94a3b8; }
+</style>
+</head>
+<body>
+<div class="portal-top">
+  <div class="logo"><span style="width:28px;height:28px;border-radius:8px;background:linear-gradient(135deg,#14b8a6,#3b82f6);display:grid;place-items:center">⚡</span> MeterFlow · My usage</div>
+  <span class="countdown" id="countdown"></span>
+  <form id="pick" style="display:none"><select id="customer"></select><button>Open</button></form>
+  <div id="who" style="display:flex;gap:10px;align-items:center;margin-left:auto"></div>
+</div>
+<div class="wrap" id="wrap"><div class="card empty">Loading your account…</div></div>
+<div class="toast-wrap"></div>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money = (v, cur) => v == null ? '–' : (cur ? cur + ' ' : '') + Number(v).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const day = d => d ? new Date(d).toLocaleDateString(undefined, {year:'numeric', month:'short', day:'numeric'}) : '–';
+const dt = d => d ? new Date(d).toLocaleString() : '–';
+const badge = s => { const c = {PAID:'ok',FINALISED:'info',DRAFT:'',VOID:'bad'}[s] ?? ''; return `<span class="badge ${c}">${esc(s)}</span>`; };
+function csrfToken() {
+  const m = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/);
+  return m ? decodeURIComponent(m[1]) : '';
+}
+async function api(path, opts = {}) {
+  opts.credentials = 'same-origin';
+  if (opts.method && opts.method !== 'GET') opts.headers = Object.assign({'X-XSRF-TOKEN': csrfToken()}, opts.headers || {});
+  const r = await fetch('/api/v1' + path, opts);
+  if (r.status === 401) { location.href = '/login.html'; throw new Error('Please sign in'); }
+  const t = await r.text(); const d = t ? JSON.parse(t) : null;
+  if (!r.ok) throw new Error((d && (d.detail || d.message)) || r.statusText);
+  return d;
+}
+let customer = new URLSearchParams(location.search).get('customer') || '';
+let timer, tick, left = 30;
+
+async function loadCustomers() {
+  const list = await api('/customers');
+  $('customer').innerHTML = '<option value="">Select account…</option>' +
+    list.map(c => `<option value="${esc(c.id)}">${esc(c.name)} (${esc(c.id)})</option>`).join('');
+  $('customer').value = customer;
+}
+
+async function load() {
+  if (!customer) return;
+  const enc = encodeURIComponent(customer);
+  try {
+    const [spend, invoices, notes, pay] = await Promise.all([
+      api(`/customers/${enc}/live-spend`),
+      api(`/invoices?customerId=${enc}`),
+      api(`/customers/${enc}/notifications`),
+      api(`/customers/${enc}/payments`).catch(() => null)]);
+    const cur = spend.currency;
+    const pct = spend.budgetUsedPercent == null ? 0 : Number(spend.budgetUsedPercent);
+    const color = pct >= 100 ? 'var(--bad)' : pct >= 80 ? 'var(--warn)' : 'var(--brand)';
+    const status = pay ? pay.status : null;
+    $('wrap').innerHTML = `
+      ${status && status !== 'ACTIVE' ? `<div class="card" style="border-color:var(--bad)"><b class="bad-text">Your account is ${esc(status)}.</b> Please update your payment method to restore service.
+        <button class="small" id="fixCard" style="margin-left:10px">Add a working card (demo tok_ok)</button></div>` : ''}
+      <div class="grid g3">
+        <div class="card kpi"><div class="label">Estimated bill this period (incl. tax)</div><div class="value">${money(spend.estimatedTotal, cur)}</div>
+          <div class="sub">${day(spend.periodStart)} – ${day(spend.periodEnd)}</div></div>
+        <div class="card kpi"><div class="label">Charges so far (before tax)</div><div class="value">${money(spend.subtotal, cur)}</div>
+          <div class="sub">Estimated tax ${money(spend.estimatedTax, cur)}</div></div>
+        <div class="card kpi"><div class="label">Monthly budget</div><div class="value">${spend.budget == null ? 'not set' : money(spend.budget, cur)}</div>
+          <div class="bar"><div style="width:${Math.min(100, pct)}%;background:${color}"></div></div>
+          <div class="ticks"><span>0</span><span>50%</span><span>80%</span><span>100%</span></div>
+          <div>${[50, 80, 100].map(t => `<span class="pill ${spend.alertsFired.includes(t) ? 'on' : ''}">${t}%${spend.alertsFired.includes(t) ? ' alert sent' : ''}</span>`).join('')}
+            ${spend.budgetUsedPercent != null ? `<span class="muted small">${pct}% used</span>` : ''}</div>
+          <form id="budgetForm" class="row" style="margin-top:10px"><input id="budgetInput" type="number" min="1" step="0.01" placeholder="New budget (${cur})"><button>Set budget</button></form>
+        </div>
+      </div>
+      <div class="card"><h2>What you are being charged for <span class="right muted small">updated ${dt(spend.computedAt)}</span></h2>
+        ${spend.note ? `<p class="help">${esc(spend.note)}</p>` : ''}
+        <div class="table-wrap"><table><thead><tr><th>Charge</th><th class="n">Usage</th><th class="n">Events</th><th class="n">Amount</th></tr></thead><tbody>
+        ${spend.lines.map(l => `<tr><td>${esc(l.description)}</td><td class="n">${l.quantity ?? ''}</td><td class="n">${l.eventCount ?? ''}</td><td class="n">${money(l.amount, cur)}</td></tr>`).join('') || '<tr><td colspan="4" class="empty">No charges yet.</td></tr>'}
+        </tbody></table></div></div>
+      <div class="grid g2">
+        <div class="card"><h2>Invoices</h2><div class="table-wrap"><table><thead><tr><th>Number</th><th>Period</th><th>Status</th><th class="n">Total</th><th></th></tr></thead><tbody>
+          ${invoices.map(i => `<tr><td>${esc(i.number || 'draft')}</td><td>${day(i.periodStart)}</td><td>${badge(i.status)}</td><td class="n">${money(i.total, i.currency)}</td>
+            <td><a href="/api/v1/invoices/${i.id}/html" target="_blank">View</a></td></tr>`).join('') || '<tr><td colspan="5" class="empty">No invoices yet.</td></tr>'}
+          </tbody></table></div></div>
+        <div class="card"><h2>Messages</h2><div class="table-wrap"><table><thead><tr><th>When</th><th>Message</th></tr></thead><tbody>
+          ${notes.slice().reverse().map(n => `<tr><td class="small">${dt(n.at)}</td><td><b>${esc(n.subject)}</b><div class="muted small">${esc(n.body)}</div></td></tr>`).join('') || '<tr><td colspan="2" class="empty">No messages.</td></tr>'}
+          </tbody></table></div></div>
+      </div>`;
+    if ($('fixCard')) $('fixCard').onclick = async () => {
+      await api(`/customers/${enc}/payment-method`, {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({token: 'tok_ok'})});
+      setTimeout(load, 1500);
+    };
+    $('budgetForm').onsubmit = async e => {
+      e.preventDefault();
+      const amount = $('budgetInput').value;
+      if (!amount) return;
+      await api(`/customers/${enc}/budget`, {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({amount})});
+      load();
+    };
+  } catch (e) {
+    $('wrap').innerHTML = `<div class="card"><b class="bad-text">Could not load account:</b> ${esc(e.message)}</div>`;
+  }
+  left = 30;
+}
+
+function start() {
+  clearInterval(timer); clearInterval(tick);
+  if ($('pick').style.display !== 'none') history.replaceState(null, '', '?customer=' + encodeURIComponent(customer));
+  load();
+  timer = setInterval(load, 30000);
+  tick = setInterval(() => { left = Math.max(0, left - 1); $('countdown').textContent = `refreshing in ${left}s`; }, 1000);
+}
+function logout() {
+  const f = document.createElement('form'); f.method = 'POST'; f.action = '/logout';
+  const i = document.createElement('input'); i.type = 'hidden'; i.name = '_csrf'; i.value = csrfToken();
+  f.appendChild(i); document.body.appendChild(f); f.submit();
+}
+$('pick').onsubmit = e => { e.preventDefault(); customer = $('customer').value; if (customer) start(); };
+api('/me').then(async me => {
+  const name = me.displayName || me.username;
+  $('who').innerHTML = `<span style="color:#cbd5e1;font-size:13px">Signed in as <b style="color:#fff">${esc(name)}</b>${me.role === 'ADMIN' ? ' (operator view)' : ''}</span>` +
+    (me.role === 'ADMIN' ? '<a class="btn secondary small" href="/" style="color:#fff">Console</a>' : '') +
+    (me.securityEnabled === false ? '' : '<button class="small secondary" id="logoutBtn">Sign out</button>');
+  if ($('logoutBtn')) $('logoutBtn').onclick = logout;
+  if (me.role === 'CUSTOMER') {
+    customer = me.customerId;        // customers only ever see their own account
+    start();
+  } else {
+    $('pick').style.display = 'flex';
+    $('who').style.marginLeft = '12px';
+    await loadCustomers();
+    if (customer) start();
+  }
+});
+</script>
+</body>
+</html>

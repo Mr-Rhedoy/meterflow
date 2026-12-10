@@ -1,0 +1,105 @@
+spring:
+  application:
+    name: meterflow
+  kafka:                        # only used when meterflow.ingestion.transport=kafka
+    bootstrap-servers: ${KAFKA_BOOTSTRAP:localhost:9092}
+    producer:
+      acks: all
+      properties:
+        enable.idempotence: true
+        linger.ms: 5
+    consumer:
+      auto-offset-reset: earliest
+      max-poll-records: 2000
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/meterflow}
+    username: ${DB_USER:postgres}
+    password: ${DB_PASSWORD:postgres}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:30}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: none
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+  batch:
+    job:
+      enabled: false            # billing runs are launched by the scheduler or POST /api/v1/billing-runs
+    jdbc:
+      initialize-schema: always
+  cache:
+    cache-names: live-spend
+    caffeine:
+      spec: maximumSize=100000,expireAfterWrite=30s
+  modulith:
+    events:
+      jdbc:
+        schema-initialization:
+          enabled: true
+      republish-outstanding-events-on-restart: true
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+    generator:
+      write-bigdecimal-as-plain: true
+  threads:
+    virtual:
+      enabled: true
+
+server:
+  port: ${PORT:8080}
+  forward-headers-strategy: framework   # behind Render / Netlify proxies
+  tomcat:
+    use-relative-redirects: true         # redirects work when the UI is served through a proxy (Netlify)
+  servlet:
+    session:
+      cookie:
+        same-site: lax
+        http-only: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,modulith
+
+meterflow:
+  scheduling:
+    enabled: true
+  security:
+    enabled: true               # false switches login off (tests do this)
+    admin-password: ${ADMIN_PASSWORD:admin123}   # first operator account, created when none exists
+  ingestion:
+    max-event-age: P40D         # events older than this are rejected at the API
+    max-future-skew: PT5M
+    worker-delay: 2000          # queue worker poll interval (ms)
+    worker-batch: 5000
+    transport: database         # database (outbox-style queue table) | kafka
+    kafka:
+      topic: meterflow.usage-events
+      partitions: 6
+  billing:
+    cron: "0 5 * * * *"         # hourly; each subscription is billed when its own period ends
+    partitions: 4
+    chunk-size: 50
+    auto-finalise: true
+    late-event-grace: PT72H     # late events up to 72h after a period closes become adjustments
+  dunning:
+    retry-days: 1,3,7
+    suspend-after-days: 14      # past due after the day-7 retry fails, suspended on day 14
+    check-interval: 60000
+  trials:
+    check-interval: 60000
+  webhooks:
+    max-attempts: 8
+    base-backoff: PT30S
+    dispatch-interval: 2000
+
+logging:
+  level:
+    org.springframework.modulith.events: INFO

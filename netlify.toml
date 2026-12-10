@@ -1,0 +1,13 @@
+# Netlify hosts only the web pages (HTML/CSS/JS). Every API call, login and logout is forwarded
+# ("proxied") to the MeterFlow backend on Render, so the browser sees a single site and the
+# login cookie works. Set METERFLOW_API_URL in Netlify (Site settings → Environment variables),
+# e.g. https://meterflow.onrender.com, then deploy. See README "Deploy on Netlify".
+[build]
+  publish = "src/main/resources/static"
+  command = "sh scripts/netlify-build.sh"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Frame-Options = "DENY"
+    X-Content-Type-Options = "nosniff"
